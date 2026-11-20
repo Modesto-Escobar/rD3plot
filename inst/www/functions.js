@@ -6289,7 +6289,7 @@ function displayHierarchicalTree(div, names, types, nodes, categories){
         const NODE_W = 120;
         const NODE_H = 46;
         const BAR_W = 100;
-        const BAR_H = 24;
+        const BAR_H = 72;
         const LEAF_GAP = 20;
         const V_GAP = 90;
         const MARGIN = { top: 30, bottom: 80, lr: 40 };
@@ -6432,7 +6432,6 @@ function displayHierarchicalTree(div, names, types, nodes, categories){
             const tree = buildTree(splitVars);
             const numeric = types[names.indexOf(targetVar)]=="number";
             const tVals = numeric ? [] : uniqueVals(targetVar);
-            const barH = (numeric ? 2 : tVals.length) * BAR_H;
             const tMean = numeric ? DATA[targetVar].reduce(function(partialSum, a){ return  partialSum + a; }, 0) / N : 0;
 
             // Layout
@@ -6441,7 +6440,7 @@ function displayHierarchicalTree(div, names, types, nodes, categories){
             const totalW = Math.max(nLeaves * colW + MARGIN.lr * 2, svg.parentNode.clientWidth);
             // Depth: root level + number of split levels + leaf cluster level + bars + legend
             const numNodeRows = splitVars.length + 1; // root + intermediate + leaf cluster row
-            const totalH = MARGIN.top + numNodeRows * (NODE_H + V_GAP) + barH + MARGIN.bottom;
+            const totalH = MARGIN.top + numNodeRows * (NODE_H + V_GAP) + BAR_H + MARGIN.bottom;
 
             svg.setAttribute('width', totalW);
             svg.setAttribute('height', totalH);
@@ -6473,28 +6472,31 @@ function displayHierarchicalTree(div, names, types, nodes, categories){
             setY(tree);
 
             // ---- Drawing ----
-            let clusterNum = 0;
-
-            function drawNodeBox(x, y, label, n) {
+            function drawNodeBox(x, y, label, n, branchLabel) {
                 svg.appendChild(el('rect', {
                     x: x - NODE_W/2, y, width: NODE_W, height: NODE_H,
                     fill: '#fff', stroke: '#333', 'stroke-width': 1.5, rx: 3
                 }));
-                svg.appendChild(txt(x, y + 18, label, {
+                svg.appendChild(txt(x, y + 18, trunc(branchLabel,15), {
                     'font-size': '13', 'font-weight': 'bold', fill: '#333'
                 }));
                 svg.appendChild(txt(x, y + 35, 'n = ' + fmtN(n), {
                     'font-size': '12', fill: '#555'
                 }));
+                svg.appendChild(el('rect',{
+                  x: x - 5, y: y + 60, width: 10, height: 14, fill: '#fff'
+                }));
+                svg.appendChild(txt(x, y + 70, label, {
+                    'font-size': '11', fill: '#333'
+                }));
             }
 
-            function drawClusterBox(x, y, n) {
-                clusterNum++;
+            function drawClusterBox(x, y, n, branchLabel) {
                 svg.appendChild(el('rect', {
                     x: x - NODE_W/2, y, width: NODE_W, height: NODE_H,
                     fill: '#fff', stroke: '#333', 'stroke-width': 1.5, rx: 3
                 }));
-                svg.appendChild(txt(x, y + 18, 'Cluster ' + clusterNum, {
+                svg.appendChild(txt(x, y + 18, trunc(branchLabel,15), {
                     'font-size': '13', 'font-weight': 'bold', fill: '#333'
                 }));
                 svg.appendChild(txt(x, y + 35, 'n = ' + fmtN(n), {
@@ -6510,10 +6512,10 @@ function displayHierarchicalTree(div, names, types, nodes, categories){
                 });
                 mean  = mean/indices.length;
                 svg.appendChild(el('rect', {
-                        x: cx - BAR_W/2, y: startY, width: BAR_W, height: barH,
+                        x: cx - BAR_W/2, y: startY, width: BAR_W, height: BAR_H,
                         fill: mean<tMean ? COLORS[1] : COLORS[0], 'bar-value': mean
                 }));
-                svg.appendChild(txt(cx, startY + barH + 12, formatter(mean), {
+                svg.appendChild(txt(cx, startY + BAR_H + 12, formatter(mean), {
                         'font-size': '11', fill: '#000', 'font-weight': 'bold'
                 }));
               }
@@ -6529,14 +6531,15 @@ function displayHierarchicalTree(div, names, types, nodes, categories){
                 let curY = startY;
                 tVals.forEach((cat, ci) => {
                     const pct = total > 0 ? Math.round((counts[cat] / total) * 100) : 0;
+                    const barH = BAR_H*(pct/100);
                     svg.appendChild(el('rect', {
-                        x: cx - BAR_W/2, y: curY, width: BAR_W, height: BAR_H,
+                        x: cx - BAR_W/2, y: curY, width: BAR_W, height: barH,
                         fill: COLORS[ci % COLORS.length], rx: 2
                     }));
-                    svg.appendChild(txt(cx, curY + BAR_H/2 + 5, pct, {
+                    svg.appendChild(txt(cx, curY + barH/2 + 5, pct, {
                         'font-size': '11', fill: '#fff', 'font-weight': 'bold'
                     }));
-                    curY += BAR_H;
+                    curY += barH;
                 });
               }
             }
@@ -6547,26 +6550,23 @@ function displayHierarchicalTree(div, names, types, nodes, categories){
                     d: `M ${parentX} ${parentBottomY} L ${parentX} ${midY} L ${childX} ${midY} L ${childX} ${childTopY}`,
                     stroke: '#666', 'stroke-width': 1.5, fill: 'none'
                 }));
-                svg.appendChild(txt(childX, midY - 6, trunc(branchLabel, 20), {
-                    'font-size': '11', fill: '#333'
-                }));
             }
 
             function drawTree(node) {
-                // Draw this node
-                if (node.label !== null) {
-                    drawNodeBox(node.x, node.y, node.label, node.n);
-                } else {
-                    // Leaf cluster node
-                    drawClusterBox(node.x, node.y, node.n);
-                    drawBars(node.x, node.y + NODE_H + 10, node.indices);
-                }
-
                 // Draw children
                 node.children.forEach(child => {
-                    drawConnector(node.x, node.y + NODE_H, child.x, child.y, child.branchValue);
+                    drawConnector(node.x, node.y + NODE_H, child.x, child.y);
                     drawTree(child);
                 });
+
+                // Draw this node
+                if (node.label !== null) {
+                    drawNodeBox(node.x, node.y, node.label, node.n, node.branchValue ? node.branchValue : "Total");
+                } else {
+                    // Leaf cluster node
+                    drawClusterBox(node.x, node.y, node.n, node.branchValue);
+                    drawBars(node.x, node.y + NODE_H + 10, node.indices);
+                }
             }
 
             drawTree(tree);
@@ -6589,7 +6589,7 @@ function displayHierarchicalTree(div, names, types, nodes, categories){
               const startY = +bars[0].getAttribute('y');
               const sacaleY = d3.scaleLinear()
                 .domain([maxvalue,minvalue])
-                .range([startY,startY+barH])
+                .range([startY,startY+BAR_H])
 
               bars.forEach(function(bar){
                 const v = +bar.getAttribute('bar-value');
