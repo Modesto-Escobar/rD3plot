@@ -3385,7 +3385,7 @@ canvas.addEventListener("mouseout", function(){
         });        
 
         var totalss = res["treatment"]['ss']+res["error"]['ss'],
-            totaldf = res["error"]['df']+res["error"]['df'],
+            totaldf = res["treatment"]['df']+res["error"]['df'],
             totalms = totalss/totaldf;
         tr = table.append("tr");
         tr.append("td").text(statistics_texts["Total"]);

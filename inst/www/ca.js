@@ -28,6 +28,7 @@ var texts = {
     Image: "Imatge",
     showhideaxes: "Eixos",
     showhidecenters: "Centres",
+    showhidevectors: "Vectors",
     showhidesidebar: "Mostra/oculta barra lateral",
     showhidebuttons: "Mostra/oculta botons",
     showhidetables: "Mostra/oculta taules",

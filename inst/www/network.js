@@ -669,16 +669,15 @@ function network(Graph){
       options.showCenters = true;
     }
 
+    if(Graph.vectors){
+      options.showVectors = true;
+    }
+
     if(options.fixed && !Graph.layouts){
       Graph.layouts = {};
       currentLayoutKey = 'default';
-      if(Graph.clusters){
-        var keys = d3.map(d3.keys(Graph.clusters),function(k){
-          return k.replace(/^.*[\.\/]/, '');
-        }).keys();
-        if(keys.length==1){
-          currentLayoutKey = keys[0];
-        }
+      if(Graph.clusters && options.layoutname){
+        currentLayoutKey = options.layoutname;
       }
       Graph.layouts[currentLayoutKey] = Graph.nodes.map(function(node){
         return [node["fx"],node["fy"]];
@@ -1264,6 +1263,9 @@ function displaySidebar(){
           showCenters = {txt: texts.showhidecenters, key: "showCenters", callback: function(){
             simulation.restart();
           }},
+          showVectors = {txt: texts.showhidevectors, key: "showVectors", callback: function(){
+            simulation.restart();
+          }},
           heatmap = {txt: texts.heatmap, key: "heatmap", tooltip: "ctrl + m", callback: function(){
           drawSVG();
           displaySidebar();
@@ -1358,6 +1360,13 @@ function displaySidebar(){
         .classed("disabled",!Graph.links.filter(checkSelectableLink).length)
         .attr("transform","translate(0,"+countY*options.cex+")")
         .datum(showArrows)
+
+        countY = countY+30;
+      }else if(Graph.vectors){
+        buttons.append("g")
+        .attr("class",function(d){ return "button showVectors"; })
+        .attr("transform","translate(0,"+countY*options.cex+")")
+        .datum(showVectors)
 
         countY = countY+30;
       }
@@ -2151,6 +2160,20 @@ function drawSVG(){
       var yAxisScale = d3.scaleLinear()
         .range(range.y)
         .domain([scaleCoorY.invert(range.y[0]),scaleCoorY.invert(range.y[1])]);
+
+      svg.append("rect")
+        .attr("fill",basicColors.white)
+        .attr("x",0)
+        .attr("y",0)
+        .attr("width",range.x[0])
+        .attr("height",range.y[1])
+
+      svg.append("rect")
+        .attr("fill",basicColors.white)
+        .attr("x",0)
+        .attr("y",range.y[1])
+        .attr("width",svg.attr("width"))
+        .attr("height",svg.attr("height")-range.y[1])
 
       var gxaxis = svg.append("g")
         .attr("class", "x axis")
@@ -3505,6 +3528,68 @@ function drawNet(){
         }
       });
     }
+
+    var v = currentVectors();
+    if(v && options.showVectors){
+      var ox = scaleCoorX(v.origin[0]),
+          oy = scaleCoorY(v.origin[1]),
+          sx = scaleCoorX(1) - scaleCoorX(0),
+          sy = scaleCoorY(1) - scaleCoorY(0);
+      var arrows = v.items.filter(function(d){ return d.type=="vector"; })
+            .map(function(d){ return {d:d, dx:d.x*sx, dy:d.y*sy}; });
+      var longest = d3.max(arrows, function(a){ return Math.hypot(a.dx,a.dy); });
+      var dists = nodes.map(function(n){ return Math.hypot(n.x - ox, n.y - oy); })
+            .sort(d3.ascending);
+      var R = dists.length ? d3_quantile(dists, 0.95) : 0;
+      var K = (arrows.length && longest) ? 0.8 * R / longest : 0;
+
+      ctx.save();
+      ctx.lineWidth = 1.5 / transform.k;
+      ctx.strokeStyle = basicColors.darkGrey;
+      ctx.fillStyle = basicColors.darkGrey;
+      ctx.font = (10 * options.cex / transform.k) + "px " + fontFamily;
+
+      arrows.forEach(function(a){
+        var tx = ox + a.dx * K,
+            ty = oy + a.dy * K;
+        if(ox == tx && oy == ty) return;
+
+        if(a.d.role=="active"){
+          // Solid shaft
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+        }else{
+          // Dashed shaft
+          ctx.setLineDash([5 / transform.k, 3 / transform.k]);
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Solid, filled arrowhead
+        var head = getArrow(ox, oy, tx, ty, 1.5);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(head[2][0], head[2][1]);
+        ctx.lineTo(head[0][0], head[0][1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Label at the arrow tip
+        if(a.d.variable){
+          ctx.textAlign = a.dx >= 0 ? "left" : "right";
+          ctx.textBaseline = a.dy >= 0 ? "top" : "bottom";
+          ctx.fillText(a.d.variable, tx + (a.dx >= 0 ? 4 : -4), ty + (a.dy >= 0 ? 4 : -4));
+        }
+      });
+      ctx.restore();
+    }
+
     ctx.restore();
 
     // The centroid of every group of the clusterization that colors the nodes, on the axes as
@@ -3539,6 +3624,19 @@ function drawNet(){
         out.push(coor);
       }
       return out.length ? out : null;
+    }
+
+    function currentVectors(){
+      if(!Graph.vectors)
+        return null;
+      var custom = options.customAxes || ["",""];
+      if(custom[0] || custom[1])
+        return null;
+      if(Graph.vectors[currentLayoutKey])
+        return Graph.vectors[currentLayoutKey];
+      if(!Graph.layouts || d3.keys(Graph.layouts).length < 2)
+        return Graph.vectors[d3.keys(Graph.vectors)[0]];
+      return null;
     }
 
     function checkNodeBigger(node){

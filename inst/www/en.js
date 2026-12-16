@@ -27,6 +27,7 @@ var texts = {
     showhidelegend: "Legend",
     showhideaxes: "Axes",
     showhidecenters: "Centers",
+    showhidevectors: "Vectors",
     showhidesidebar: "Show/hide sidebar",
     showhidebuttons: "Show/hide buttons",
     showhidetables: "Show/hide tables",

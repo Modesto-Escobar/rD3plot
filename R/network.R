@@ -7,6 +7,7 @@ networkJSON<-function(net){
   layouts <- net$layouts
   clusters <- net$clusters
   clusterMeans <- net$clusterMeans
+  vectors <- net$vectors
   options <- net$options
 
   name <- as.character(nodes[[options$nodeName]])
@@ -87,12 +88,21 @@ networkJSON<-function(net){
   }
   if(length(clusters)){
     json$clusters <- netCoinClustersPrepare(clusters)
+    if(!length(layouts)){
+      options$layoutname <- attr(clusters,"planes")[1]
+    }
   }
   # the mean of every group on every numeric variable, for the centroids drawn when a
   # variable takes an axis
   if(length(clusterMeans)){
     json$clusterMeans <- netCoinClustersPrepare(clusterMeans)
   }
+
+  if(length(vectors)){
+    json$vectors <- lapply(unclass(vectors), function(v)
+      list(origin=v$origin, items=v$items))
+  }
+
   json$options <- options
 
   return(toJSON(json))
