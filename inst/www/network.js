@@ -3587,6 +3587,59 @@ function drawNet(){
           ctx.fillText(a.d.variable, tx + (a.dx >= 0 ? 4 : -4), ty + (a.dy >= 0 ? 4 : -4));
         }
       });
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.lineWidth = 1.5;
+      var points = v.items.filter(function(d){ return d.type=="point"; })
+            .map(function(d){ return {d:d, dx:d.x*sx, dy:d.y*sy}; });
+      points.forEach(function(p){
+        var px = ox + p.dx,
+            py = oy + p.dy;
+
+        var width = 20,
+            height = 20;
+
+        var halfW = width / 2;
+        var halfH = height / 2;
+
+        // Draw the diamond (border only)
+        ctx.beginPath();
+        ctx.moveTo(px, py - halfH); // Top
+        ctx.lineTo(px + halfW, py); // Right
+        ctx.lineTo(px, py + halfH); // Bottom
+        ctx.lineTo(px - halfW, py); // Left
+        ctx.closePath();
+        ctx.stroke();
+
+        // Draw a 5-pointed star centered at (px, py)
+        const spikes = 5;
+        const outerRadius = Math.min(halfW, halfH) * 0.5;
+        const innerRadius = outerRadius * 0.45;
+        const step = Math.PI / spikes;
+        let angle = -Math.PI / 2; // Start pointing straight up
+
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+          const r = i % 2 === 0 ? outerRadius : innerRadius;
+          const x = px + Math.cos(angle) * r;
+          const y = py + Math.sin(angle) * r;
+          if (i === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+          angle += step;
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Label
+        if(p.d.variable && p.d.category){
+          ctx.fillText(p.d.variable + ": " + p.d.category, px + 10, py + 10);
+        }
+      });
+
       ctx.restore();
     }
 
